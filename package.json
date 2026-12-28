@@ -1,0 +1,19 @@
+{
+  "name": "mdys-personal-finance-tracker",
+  "version": "2.1.0",
+  "description": "MDYS Financial Account — full-stack Node.js community financial ledger supporting SQLite locally and Supabase PostgreSQL in production, with RBAC, event sub-ledgers, dynamic categories, CSV exports, and audit logging.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test finance.test.js ledger.test.js",
+    "check": "node --check finance.js && node --check db.js && node --check auth.js && node --check server.js && node --check app.js && node --check scripts/migrate-sqlite-to-pg.js && node --check finance.test.js && node --check ledger.test.js",
+    "migrate:pg": "node scripts/migrate-sqlite-to-pg.js"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

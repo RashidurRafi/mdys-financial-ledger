@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="MDYS Financial Account — role-based community financial ledger with events, dynamic categories, and audit logging.">
+  <title>MDYS Financial Account</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen" class="centered-state" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Loading MDYS Financial Account…</p>
+  </div>
+
+  <!-- Auth / First-Run Setup Screen -->
+  <main id="auth-screen" class="auth-screen" hidden>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+            <path d="M2 10h20"></path>
+            <path d="M6 15h4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="auth-title">MDYS Financial Account</h1>
+          <p class="auth-subtitle" id="auth-subtitle">Sign in to access the community ledger</p>
+        </div>
+      </div>
+
+      <div id="auth-error" class="alert alert-error" role="alert" hidden></div>
+
+      <!-- First-Run Admin Setup -->
+      <form id="setup-form" class="stack-form" novalidate hidden>
+        <div class="alert alert-info">
+          <strong>Initial Setup:</strong> Create the first Admin account to unlock your private MDYS ledger.
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="setup-name">Full name <span class="required-mark">*</span></label>
+          <input type="text" id="setup-name" class="control" autocomplete="name" required placeholder="e.g., Treasurer Name">
+          <p class="field-error" id="setup-name-error" role="alert" hidden></p>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="setup-email">Email address <span class="required-mark">*</span></label>
+          <input type="email" id="setup-email" class="control" autocomplete="email" required placeholder="admin@mdys.org">
+          <p class="field-error" id="setup-email-error" role="alert" hidden></p>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="setup-password">Password <span class="required-mark">*</span></label>
+          <input type="password" id="setup-password" class="control" autocomplete="new-password" required placeholder="At least 8 characters">
+          <p class="field-error" id="setup-password-error" role="alert" hidden></p>
+        </div>
+
+        <button type="submit" class="btn-primary btn-block" id="setup-submit-btn">Create Admin &amp; Open Ledger</button>
+      </form>
+
+      <!-- Standard Login -->
+      <form id="login-form" class="stack-form" novalidate hidden>
+        <div class="field-group">
+          <label class="field-label" for="login-email">Email address</label>
+          <input type="email" id="login-email" class="control" autocomplete="email" required placeholder="you@mdys.org">
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="login-password">Password</label>
+          <input type="password" id="login-password" class="control" autocomplete="current-password" required placeholder="Enter your password">
+        </div>
+
+        <button type="submit" class="btn-primary btn-block" id="login-submit-btn">Sign in</button>
+        <p class="auth-note">Private ledger — accounts and roles are managed by an MDYS Admin.</p>
+      </form>
+    </div>
+  </main>
+
+  <!-- Authenticated Application Shell -->
+  <div id="app-shell" class="app-shell" hidden>
+    <header class="app-header">
+      <div class="container header-inner">
+        <div class="header-left">
+          <button type="button" class="brand-btn" id="brand-home-btn" aria-label="Go to Dashboard">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <path d="M2 10h20"></path>
+                <path d="M6 15h4"></path>
+              </svg>
+            </span>
+            <span class="brand-text">
+              <span class="brand-title" id="header-account-name">MDYS Financial Account</span>
+              <span class="brand-subtitle">Community Ledger</span>
+            </span>
+          </button>
+
+          <nav class="main-nav" aria-label="Primary navigation">
+            <button type="button" class="nav-tab is-active" data-view="dashboard">Dashboard</button>
+            <button type="button" class="nav-tab" data-view="events">Events</button>
+            <button type="button" class="nav-tab" data-view="categories" id="nav-categories-tab" hidden>Categories</button>
+            <button type="button" class="nav-tab" data-view="admin" id="nav-admin-tab" hidden>Admin</button>
+          </nav>
+        </div>
+
+        <div class="header-right">
+          <button type="button" class="btn-primary btn-sm" id="header-add-tx-btn" hidden>+ Add Transaction</button>
+
+          <div class="user-menu">
+            <div class="user-info">
+              <span class="user-name" id="header-user-name">User</span>
+              <span class="role-badge" id="header-user-role">VIEWER</span>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" id="logout-btn">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container main-content">
+      <div id="status-region" class="status-toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+      <div id="global-error" class="alert alert-error" role="alert" hidden></div>
+
+      <!-- View 1: Main Dashboard -->
+      <section id="view-dashboard" class="view-section" aria-labelledby="dashboard-heading">
+        <div class="page-header">
+          <div>
+            <h1 id="dashboard-heading" class="page-title">MDYS Financial Account</h1>
+            <p class="page-subtitle" id="dashboard-account-desc">Cumulative deposits, expenditures, and event sub-ledgers</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn-secondary" id="dash-export-csv-btn" hidden>Export CSV</button>
+            <button type="button" class="btn-primary" id="dash-create-event-btn" hidden>+ Create Event</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="summary-card summary-income">
+            <div class="summary-card-top">
+              <h2 class="summary-label">Total Deposits</h2>
+              <span class="summary-icon summary-icon-income" aria-hidden="true">↑</span>
+            </div>
+            <p class="summary-value" id="kpi-total-deposits">$0.00</p>
+            <p class="summary-meta">Across main account &amp; all events</p>
+          </article>
+
+          <article class="summary-card summary-expense">
+            <div class="summary-card-top">
+              <h2 class="summary-label">Total Expenditure</h2>
+              <span class="summary-icon summary-icon-expense" aria-hidden="true">↓</span>
+            </div>
+            <p class="summary-value" id="kpi-total-expenses">$0.00</p>
+            <p class="summary-meta" id="kpi-tx-count">0 total transactions</p>
+          </article>
+
+          <article class="summary-card summary-balance" id="kpi-balance-card">
+            <div class="summary-card-top">
+              <h2 class="summary-label">Net Balance Remaining</h2>
+              <span class="summary-icon summary-icon-balance" aria-hidden="true">=</span>
+            </div>
+            <p class="summary-value" id="kpi-net-balance">$0.00</p>
+            <p class="summary-meta" id="kpi-balance-status">Deposits minus expenditure</p>
+          </article>
+
+          <article class="summary-card">
+            <div class="summary-card-top">
+              <h2 class="summary-label">Active Events</h2>
+              <span class="summary-icon summary-icon-neutral" aria-hidden="true">#</span>
+            </div>
+            <p class="summary-value" id="kpi-active-events">0</p>
+            <p class="summary-meta" id="kpi-total-events">0 total events</p>
+          </article>
+        </div>
+
+        <div class="dashboard-split">
+          <section class="panel" aria-labelledby="events-breakdown-heading">
+            <div class="panel-header">
+              <h2 id="events-breakdown-heading" class="panel-title">Events Breakdown</h2>
+              <button type="button" class="btn-subtle" id="dash-view-all-events-btn">View all →</button>
+            </div>
+            <div class="table-container" id="dash-events-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Event</th>
+                    <th scope="col" class="col-right">Deposits</th>
+                    <th scope="col" class="col-right">Spent</th>
+                    <th scope="col" class="col-right">Net</th>
+                    <th scope="col" class="col-right"><span class="sr-only">Open</span></th>
+                  </tr>
+                </thead>
+                <tbody id="dash-events-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="category-breakdown-heading">
+            <div class="panel-header">
+              <h2 id="category-breakdown-heading" class="panel-title">Spending by Category</h2>
+              <button type="button" class="btn-subtle" id="dash-manage-cats-btn" hidden>Manage</button>
+            </div>
+            <div id="dash-category-breakdown" class="category-bars"></div>
+          </section>
+        </div>
+
+        <section class="panel" aria-labelledby="recent-tx-heading">
+          <div class="panel-header panel-header-wrap">
+            <div class="title-with-pill">
+              <h2 id="recent-tx-heading" class="panel-title">Transactions</h2>
+              <span class="count-pill" id="dash-tx-count-pill">0</span>
+            </div>
+            <div class="filter-toolbar" role="search" aria-label="Filter transactions">
+              <input type="search" id="dash-filter-search" class="control control-compact filter-search" placeholder="Search details, vendor, event…">
+              <select id="dash-filter-event" class="control control-compact" aria-label="Filter by event">
+                <option value="">All events</option>
+              </select>
+              <select id="dash-filter-category" class="control control-compact" aria-label="Filter by category">
+                <option value="">All categories</option>
+              </select>
+              <select id="dash-filter-type" class="control control-compact" aria-label="Filter by type">
+                <option value="">All types</option>
+                <option value="DEPOSIT">Deposits</option>
+                <option value="EXPENSE">Expenses</option>
+              </select>
+              <select id="dash-filter-creator" class="control control-compact" aria-label="Filter by creator">
+                <option value="">All users</option>
+              </select>
+              <input type="date" id="dash-filter-from" class="control control-compact" aria-label="From date" title="From date">
+              <input type="date" id="dash-filter-to" class="control control-compact" aria-label="To date" title="To date">
+              <button type="button" class="btn-subtle" id="dash-filter-reset-btn" hidden>Reset</button>
+            </div>
+          </div>
+
+          <div class="table-container" id="dash-tx-table-wrap" hidden>
+            <table class="data-table tx-table">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Event</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Details</th>
+                  <th scope="col">Type</th>
+                  <th scope="col" class="col-right">Amount</th>
+                  <th scope="col">Added by</th>
+                  <th scope="col" class="col-right" id="dash-tx-actions-th"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="dash-tx-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="dash-tx-empty" class="empty-state" hidden>
+            <h3 class="empty-title" id="dash-tx-empty-title">No transactions yet</h3>
+            <p class="empty-text" id="dash-tx-empty-text">Record your first deposit or expense to start tracking MDYS funds.</p>
+            <div class="empty-actions" id="dash-tx-empty-actions"></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- View 2: Events Directory -->
+      <section id="view-events" class="view-section" aria-labelledby="events-heading" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="events-heading" class="page-title">Events &amp; Sub-Ledgers</h1>
+            <p class="page-subtitle">Every event is linked to the MDYS Financial Account master ledger</p>
+          </div>
+          <div class="page-actions">
+            <select id="events-status-filter" class="control control-compact" aria-label="Filter events by status">
+              <option value="ALL">All statuses</option>
+              <option value="ACTIVE">Active only</option>
+              <option value="CLOSED">Closed only</option>
+            </select>
+            <button type="button" class="btn-primary" id="events-create-btn" hidden>+ Create Event</button>
+          </div>
+        </div>
+
+        <div id="events-grid" class="events-grid"></div>
+        <div id="events-empty" class="panel empty-state" hidden>
+          <h3 class="empty-title">No events match this filter</h3>
+          <p class="empty-text">Create a new event to organize deposits and expenses under its own sub-ledger.</p>
+        </div>
+      </section>
+
+      <!-- View 3: Event Detail Ledger -->
+      <section id="view-event-detail" class="view-section" aria-labelledby="event-detail-title" hidden>
+        <div class="breadcrumb">
+          <button type="button" class="btn-subtle" id="event-back-btn">← Back to Events</button>
+        </div>
+
+        <div id="event-created-banner" class="alert alert-success-cta" role="status" hidden>
+          <div>
+            <strong>Event created!</strong> Start recording deposits or expenses under this event right away.
+          </div>
+          <button type="button" class="btn-primary btn-sm" id="banner-add-tx-btn">+ Add Expense / Deposit</button>
+        </div>
+
+        <div class="page-header">
+          <div>
+            <div class="title-with-pill">
+              <h1 id="event-detail-title" class="page-title">Event Ledger</h1>
+              <span id="event-detail-status" class="status-badge">ACTIVE</span>
+            </div>
+            <p class="page-subtitle" id="event-detail-desc"></p>
+            <p class="event-dates-meta" id="event-detail-dates" hidden></p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn-primary" id="event-add-tx-btn" hidden>+ Add Transaction</button>
+            <button type="button" class="btn-secondary" id="event-export-csv-btn" hidden>Export CSV</button>
+            <button type="button" class="btn-secondary" id="event-edit-btn" hidden>Edit Event</button>
+            <button type="button" class="btn-secondary" id="event-toggle-status-btn" hidden>Close Event</button>
+            <button type="button" class="btn-danger-outline" id="event-delete-btn" hidden>Delete</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="summary-card summary-income">
+            <div class="summary-card-top"><h2 class="summary-label">Event Deposits</h2></div>
+            <p class="summary-value" id="evt-kpi-deposits">$0.00</p>
+            <p class="summary-meta">Total funds received</p>
+          </article>
+          <article class="summary-card summary-expense">
+            <div class="summary-card-top"><h2 class="summary-label">Event Expenditure</h2></div>
+            <p class="summary-value" id="evt-kpi-expenses">$0.00</p>
+            <p class="summary-meta">Total spent on this event</p>
+          </article>
+          <article class="summary-card summary-balance" id="evt-kpi-net-card">
+            <div class="summary-card-top"><h2 class="summary-label">Event Net</h2></div>
+            <p class="summary-value" id="evt-kpi-net">$0.00</p>
+            <p class="summary-meta">Deposits minus expenditure</p>
+          </article>
+          <article class="summary-card">
+            <div class="summary-card-top"><h2 class="summary-label" id="evt-kpi-fourth-label">Budget Remaining</h2></div>
+            <p class="summary-value" id="evt-kpi-fourth-value">—</p>
+            <p class="summary-meta" id="evt-kpi-fourth-meta">No target budget set</p>
+            <div class="budget-progress" id="evt-budget-progress" hidden>
+              <div class="budget-progress-bar" id="evt-budget-progress-bar"></div>
+            </div>
+          </article>
+        </div>
+
+        <section class="panel" aria-labelledby="event-tx-heading">
+          <div class="panel-header panel-header-wrap">
+            <div class="title-with-pill">
+              <h2 id="event-tx-heading" class="panel-title">Event Transactions</h2>
+              <span class="count-pill" id="evt-tx-count-pill">0</span>
+            </div>
+            <div class="filter-toolbar" role="search" aria-label="Filter event transactions">
+              <input type="search" id="evt-filter-search" class="control control-compact filter-search" placeholder="Search details or reference…">
+              <select id="evt-filter-category" class="control control-compact" aria-label="Filter by category">
+                <option value="">All categories</option>
+              </select>
+              <select id="evt-filter-type" class="control control-compact" aria-label="Filter by type">
+                <option value="">All types</option>
+                <option value="DEPOSIT">Deposits</option>
+                <option value="EXPENSE">Expenses</option>
+              </select>
+              <button type="button" class="btn-subtle" id="evt-filter-reset-btn" hidden>Reset</button>
+            </div>
+          </div>
+
+          <div class="table-container" id="evt-tx-table-wrap" hidden>
+            <table class="data-table tx-table">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Details</th>
+                  <th scope="col" class="col-right">Amount</th>
+                  <th scope="col">Added by</th>
+                  <th scope="col" class="col-right" id="evt-tx-actions-th"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="evt-tx-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="evt-tx-empty" class="empty-state" hidden>
+            <h3 class="empty-title" id="evt-tx-empty-title">No transactions in this event yet</h3>
+            <p class="empty-text" id="evt-tx-empty-text">Add your first expense or deposit to track this event’s balance.</p>
+            <div class="empty-actions" id="evt-tx-empty-actions"></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- View 4: Categories Management (Admin) -->
+      <section id="view-categories" class="view-section" aria-labelledby="categories-heading" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="categories-heading" class="page-title">Category Management</h1>
+            <p class="page-subtitle">Dynamic categories keep reporting clean. Archive unused categories instead of deleting historical ones.</p>
+          </div>
+          <div class="page-actions">
+            <label class="checkbox-label">
+              <input type="checkbox" id="cats-show-archived" checked>
+              Show archived
+            </label>
+            <button type="button" class="btn-primary" id="cats-create-btn">+ New Category</button>
+          </div>
+        </div>
+
+        <section class="panel">
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="col-right">Usage</th>
+                  <th scope="col" class="col-right">Deposits</th>
+                  <th scope="col" class="col-right">Expenses</th>
+                  <th scope="col" class="col-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="cats-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- View 5: Admin Controls (Admin) -->
+      <section id="view-admin" class="view-section" aria-labelledby="admin-heading" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="admin-heading" class="page-title">Admin Controls</h1>
+            <p class="page-subtitle">Manage user roles, account governance, exports, and the full audit log</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn-secondary" id="admin-export-csv-btn">Export Main Account CSV</button>
+          </div>
+        </div>
+
+        <div class="admin-grid">
+          <section class="panel" aria-labelledby="account-settings-heading">
+            <div class="panel-header">
+              <h2 id="account-settings-heading" class="panel-title">Account &amp; Permissions</h2>
+            </div>
+            <div class="panel-body stack-form">
+              <form id="account-form" class="stack-form" novalidate>
+                <div class="field-group">
+                  <label class="field-label" for="account-name-input">Main account name</label>
+                  <input type="text" id="account-name-input" class="control" maxlength="100" required>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="account-desc-input">Description</label>
+                  <textarea id="account-desc-input" class="control" rows="2" maxlength="500"></textarea>
+                </div>
+                <div>
+                  <button type="submit" class="btn-secondary btn-sm">Save account info</button>
+                </div>
+              </form>
+
+              <hr class="divider">
+
+              <label class="toggle-row">
+                <input type="checkbox" id="setting-contrib-categories">
+                <span>
+                  <strong>Allow Contributors to create new categories</strong>
+                  <small>Default is OFF (Admin-only) to keep financial reports clean.</small>
+                </span>
+              </label>
+
+              <div id="legacy-import-box" class="legacy-box" hidden>
+                <div>
+                  <strong>Legacy Browser Entries Found</strong>
+                  <p id="legacy-import-summary">0 saved entries detected from the previous tracker.</p>
+                </div>
+                <button type="button" class="btn-secondary btn-sm" id="legacy-import-btn">Import into General</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="add-user-heading">
+            <div class="panel-header">
+              <h2 id="add-user-heading" class="panel-title">Add User</h2>
+            </div>
+            <form id="create-user-form" class="panel-body stack-form" novalidate>
+              <div class="field-row">
+                <div class="field-group">
+                  <label class="field-label" for="new-user-name">Full name <span class="required-mark">*</span></label>
+                  <input type="text" id="new-user-name" class="control" required placeholder="Jane Doe">
+                  <p class="field-error" id="new-user-name-error" role="alert" hidden></p>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="new-user-role">Role <span class="required-mark">*</span></label>
+                  <select id="new-user-role" class="control">
+                    <option value="CONTRIBUTOR">CONTRIBUTOR (add entries)</option>
+                    <option value="ADMIN">ADMIN (full access)</option>
+                    <option value="VIEWER">VIEWER (read-only)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field-group">
+                  <label class="field-label" for="new-user-email">Email <span class="required-mark">*</span></label>
+                  <input type="email" id="new-user-email" class="control" required placeholder="member@mdys.org">
+                  <p class="field-error" id="new-user-email-error" role="alert" hidden></p>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="new-user-password">Temporary password <span class="required-mark">*</span></label>
+                  <input type="password" id="new-user-password" class="control" required placeholder="Min 8 characters">
+                  <p class="field-error" id="new-user-password-error" role="alert" hidden></p>
+                </div>
+              </div>
+              <div>
+                <button type="submit" class="btn-primary btn-sm">Create User</button>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <section class="panel" aria-labelledby="users-table-heading">
+          <div class="panel-header">
+            <h2 id="users-table-heading" class="panel-title">Users &amp; Roles</h2>
+          </div>
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="col-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="audit-log-heading">
+          <div class="panel-header panel-header-wrap">
+            <h2 id="audit-log-heading" class="panel-title">Audit Log</h2>
+            <select id="audit-entity-filter" class="control control-compact" aria-label="Filter audit log by entity">
+              <option value="">All entities</option>
+              <option value="TRANSACTION">Transactions</option>
+              <option value="EVENT">Events</option>
+              <option value="CATEGORY">Categories</option>
+              <option value="USER">Users</option>
+              <option value="ACCOUNT">Account</option>
+              <option value="SETTING">Settings</option>
+            </select>
+          </div>
+          <div class="table-container">
+            <table class="data-table audit-table">
+              <thead>
+                <tr>
+                  <th scope="col">Timestamp</th>
+                  <th scope="col">Actor</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Summary</th>
+                </tr>
+              </thead>
+              <tbody id="admin-audit-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="container footer-inner">
+        <p>MDYS Financial Account — Cumulative balances are computed live from transaction records.</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal 1: Add / Edit Transaction -->
+  <dialog id="tx-dialog" class="app-dialog" aria-labelledby="tx-dialog-title">
+    <div class="dialog-header">
+      <h2 id="tx-dialog-title" class="dialog-title">Add Transaction</h2>
+      <button type="button" class="icon-btn" id="tx-dialog-close" aria-label="Close modal">✕</button>
+    </div>
+    <form id="tx-form" class="dialog-body stack-form" novalidate>
+      <div id="tx-form-global-error" class="alert alert-error" role="alert" hidden></div>
+
+      <fieldset class="field-group">
+        <legend class="field-label">Type <span class="required-mark">*</span></legend>
+        <div class="type-toggle" role="radiogroup">
+          <label class="type-option type-option-expense">
+            <input type="radio" name="tx-type" id="tx-type-expense" value="EXPENSE" checked>
+            <span>Expense</span>
+          </label>
+          <label class="type-option type-option-deposit">
+            <input type="radio" name="tx-type" id="tx-type-deposit" value="DEPOSIT">
+            <span>Deposit</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="field-group">
+        <label class="field-label" for="tx-event">Event <span class="required-mark">*</span></label>
+        <select id="tx-event" class="control" required aria-describedby="tx-event-error"></select>
+        <p class="field-error" id="tx-event-error" role="alert" hidden></p>
+      </div>
+
+      <div class="field-group">
+        <div class="label-row">
+          <label class="field-label" for="tx-category">Category <span class="required-mark">*</span></label>
+          <button type="button" class="link-btn" id="tx-inline-cat-toggle" hidden>+ Create New Category</button>
+        </div>
+        <select id="tx-category" class="control" required aria-describedby="tx-category-error"></select>
+        <p class="field-error" id="tx-category-error" role="alert" hidden></p>
+
+        <!-- Inline Quick-Create Category panel (preserves form state) -->
+        <div id="tx-inline-cat-panel" class="inline-cat-panel" hidden>
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label" for="inline-cat-name">New category name</label>
+              <input type="text" id="inline-cat-name" class="control control-compact" maxlength="50" placeholder="e.g., Sound System">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="inline-cat-type">Type</label>
+              <select id="inline-cat-type" class="control control-compact">
+                <option value="EXPENSE">Expense</option>
+                <option value="DEPOSIT">Deposit</option>
+                <option value="BOTH">Both</option>
+              </select>
+            </div>
+          </div>
+          <p class="field-error" id="inline-cat-error" role="alert" hidden></p>
+          <div class="inline-cat-actions">
+            <button type="button" class="btn-secondary btn-sm" id="inline-cat-cancel">Cancel</button>
+            <button type="button" class="btn-primary btn-sm" id="inline-cat-save">Save category</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="tx-amount">Amount (USD) <span class="required-mark">*</span></label>
+          <div class="amount-input-wrap">
+            <span class="amount-prefix" aria-hidden="true">$</span>
+            <input type="number" id="tx-amount" class="control amount-input" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" required aria-describedby="tx-amount-error">
+          </div>
+          <p class="field-error" id="tx-amount-error" role="alert" hidden></p>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="tx-date">Date <span class="required-mark">*</span></label>
+          <input type="date" id="tx-date" class="control" required aria-describedby="tx-date-error">
+          <p class="field-error" id="tx-date-error" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="tx-details">Transaction Details <span class="required-mark">*</span></label>
+        <textarea id="tx-details" class="control" rows="3" maxlength="1000" required placeholder="Describe what this deposit/expense is for, vendor/payer, items purchased, quantity, purpose…" aria-describedby="tx-details-error"></textarea>
+        <p class="field-error" id="tx-details-error" role="alert" hidden></p>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="tx-reference">Reference / Receipt Note <span class="optional-label">(optional)</span></label>
+        <input type="text" id="tx-reference" class="control" maxlength="120" placeholder="e.g., Receipt #1042, Bank slip ref">
+        <p class="field-error" id="tx-reference-error" role="alert" hidden></p>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-secondary" id="tx-cancel-btn">Cancel</button>
+        <button type="submit" class="btn-primary" id="tx-submit-btn">Save Transaction</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 2: Create / Edit Event -->
+  <dialog id="event-dialog" class="app-dialog" aria-labelledby="event-dialog-title">
+    <div class="dialog-header">
+      <h2 id="event-dialog-title" class="dialog-title">Create Event</h2>
+      <button type="button" class="icon-btn" id="event-dialog-close" aria-label="Close modal">✕</button>
+    </div>
+    <form id="event-form" class="dialog-body stack-form" novalidate>
+      <div id="event-form-global-error" class="alert alert-error" role="alert" hidden></div>
+
+      <div class="field-group">
+        <label class="field-label" for="event-name">Event Name <span class="required-mark">*</span></label>
+        <input type="text" id="event-name" class="control" maxlength="100" required placeholder="e.g., Annual Youth Workshop 2026" aria-describedby="event-name-error">
+        <p class="field-error" id="event-name-error" role="alert" hidden></p>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="event-desc">Description</label>
+        <textarea id="event-desc" class="control" rows="2" maxlength="500" placeholder="Short summary of the event purpose and scope"></textarea>
+        <p class="field-error" id="event-desc-error" role="alert" hidden></p>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="event-budget">Target Budget (USD) <span class="optional-label">(optional)</span></label>
+          <div class="amount-input-wrap">
+            <span class="amount-prefix" aria-hidden="true">$</span>
+            <input type="number" id="event-budget" class="control amount-input" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
+          </div>
+          <p class="field-error" id="event-budget-error" role="alert" hidden></p>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="event-status">Status</label>
+          <select id="event-status" class="control">
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="CLOSED">CLOSED</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="event-start">Start Date <span class="optional-label">(optional)</span></label>
+          <input type="date" id="event-start" class="control">
+          <p class="field-error" id="event-start-error" role="alert" hidden></p>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="event-end">End Date <span class="optional-label">(optional)</span></label>
+          <input type="date" id="event-end" class="control">
+          <p class="field-error" id="event-end-error" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-secondary" id="event-cancel-btn">Cancel</button>
+        <button type="submit" class="btn-primary" id="event-submit-btn">Create Event</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 3: Create / Edit Category -->
+  <dialog id="category-dialog" class="app-dialog app-dialog-sm" aria-labelledby="cat-dialog-title">
+    <div class="dialog-header">
+      <h2 id="cat-dialog-title" class="dialog-title">New Category</h2>
+      <button type="button" class="icon-btn" id="cat-dialog-close" aria-label="Close modal">✕</button>
+    </div>
+    <form id="category-form" class="dialog-body stack-form" novalidate>
+      <div id="cat-form-global-error" class="alert alert-error" role="alert" hidden></div>
+
+      <div class="field-group">
+        <label class="field-label" for="cat-name">Category Name <span class="required-mark">*</span></label>
+        <input type="text" id="cat-name" class="control" maxlength="50" required placeholder="e.g., Venue Rental">
+        <p class="field-error" id="cat-name-error" role="alert" hidden></p>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="cat-type">Type <span class="required-mark">*</span></label>
+        <select id="cat-type" class="control">
+          <option value="EXPENSE">EXPENSE</option>
+          <option value="DEPOSIT">DEPOSIT</option>
+          <option value="BOTH">BOTH</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="cat-color">Color</label>
+        <div class="color-swatches" id="cat-color-swatches"></div>
+        <input type="color" id="cat-color" class="color-input" value="#0f766e" aria-label="Custom category color">
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-secondary" id="cat-cancel-btn">Cancel</button>
+        <button type="submit" class="btn-primary" id="cat-submit-btn">Save Category</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 4: Confirmation Dialog -->
+  <dialog id="confirm-dialog" class="app-dialog app-dialog-sm" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-desc">
+    <div class="dialog-header">
+      <h2 id="confirm-dialog-title" class="dialog-title">Confirm Action</h2>
+      <button type="button" class="icon-btn" id="confirm-dialog-close" aria-label="Close modal">✕</button>
+    </div>
+    <div class="dialog-body">
+      <p id="confirm-dialog-desc" class="dialog-text"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn-secondary" id="confirm-cancel-btn">Cancel</button>
+        <button type="button" class="btn-danger" id="confirm-ok-btn">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="finance.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
