@@ -237,8 +237,8 @@ test('loadTransactions and saveTransactions persist safely and skip invalid item
 });
 
 test('currency formatters format positive, negative, and zero cleanly', () => {
-  assert.equal(core.formatCurrency(1234.5), '$1,234.50');
-  assert.equal(core.formatCurrency(-0), '$0.00');
-  assert.equal(core.formatSignedCurrency(50, 'income'), '+$50.00');
-  assert.equal(core.formatSignedCurrency(50, 'expense'), '-$50.00');
+  assert.equal(core.formatCurrency(1234.5), '৳1,234.50');
+  assert.equal(core.formatCurrency(-0), '৳0.00');
+  assert.equal(core.formatSignedCurrency(50, 'income'), '+৳50.00');
+  assert.equal(core.formatSignedCurrency(50, 'expense'), '-৳50.00');
 });
