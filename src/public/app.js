@@ -48,6 +48,21 @@
     return document.getElementById(id);
   }
 
+  async function withSubmitLock(btn, busyText, fn) {
+    if (!btn || btn.dataset.submitting === '1') return;
+    const originalText = btn.textContent;
+    btn.dataset.submitting = '1';
+    btn.disabled = true;
+    if (busyText) btn.textContent = busyText;
+    try {
+      await fn();
+    } finally {
+      delete btn.dataset.submitting;
+      btn.disabled = false;
+      btn.textContent = originalText;
+    }
+  }
+
   function isAdmin() {
     return Boolean(state.user && state.user.role === 'ADMIN');
   }
@@ -1227,53 +1242,57 @@
     setFieldError('setup-name-error', 'setup-name', '');
     setFieldError('setup-email-error', 'setup-email', '');
     setFieldError('setup-password-error', 'setup-password', '');
-    try {
-      const data = await api('/api/auth/setup', {
-        method: 'POST',
-        body: {
-          name: $('setup-name').value,
-          email: $('setup-email').value,
-          password: $('setup-password').value
+    await withSubmitLock($('setup-submit-btn'), 'Creating…', async function () {
+      try {
+        const data = await api('/api/auth/setup', {
+          method: 'POST',
+          body: {
+            name: $('setup-name').value,
+            email: $('setup-email').value,
+            password: $('setup-password').value
+          }
+        });
+        state.user = data.user;
+        state.settings = data.settings;
+        showAppShell();
+        await loadDashboardData();
+        switchView('dashboard');
+        announce('Admin account created. Welcome to MDYS Financial Account!');
+      } catch (err) {
+        if (err.fields) {
+          setFieldError('setup-name-error', 'setup-name', err.fields.name || '');
+          setFieldError('setup-email-error', 'setup-email', err.fields.email || '');
+          setFieldError('setup-password-error', 'setup-password', err.fields.password || '');
         }
-      });
-      state.user = data.user;
-      state.settings = data.settings;
-      showAppShell();
-      await loadDashboardData();
-      switchView('dashboard');
-      announce('Admin account created. Welcome to MDYS Financial Account!');
-    } catch (err) {
-      if (err.fields) {
-        setFieldError('setup-name-error', 'setup-name', err.fields.name || '');
-        setFieldError('setup-email-error', 'setup-email', err.fields.email || '');
-        setFieldError('setup-password-error', 'setup-password', err.fields.password || '');
+        $('auth-error').textContent = err.message;
+        $('auth-error').hidden = false;
       }
-      $('auth-error').textContent = err.message;
-      $('auth-error').hidden = false;
-    }
+    });
   });
 
   $('login-form').addEventListener('submit', async function (e) {
     e.preventDefault();
     $('auth-error').hidden = true;
-    try {
-      const data = await api('/api/auth/login', {
-        method: 'POST',
-        body: {
-          email: $('login-email').value,
-          password: $('login-password').value
-        }
-      });
-      state.user = data.user;
-      state.settings = data.settings;
-      $('login-password').value = '';
-      showAppShell();
-      await loadDashboardData();
-      switchView('dashboard');
-    } catch (err) {
-      $('auth-error').textContent = err.message;
-      $('auth-error').hidden = false;
-    }
+    await withSubmitLock($('login-submit-btn'), 'Signing in…', async function () {
+      try {
+        const data = await api('/api/auth/login', {
+          method: 'POST',
+          body: {
+            email: $('login-email').value,
+            password: $('login-password').value
+          }
+        });
+        state.user = data.user;
+        state.settings = data.settings;
+        $('login-password').value = '';
+        showAppShell();
+        await loadDashboardData();
+        switchView('dashboard');
+      } catch (err) {
+        $('auth-error').textContent = err.message;
+        $('auth-error').hidden = false;
+      }
+    });
   });
 
   $('logout-btn').addEventListener('click', async function () {
@@ -1556,22 +1575,24 @@
   $('inline-cat-save').addEventListener('click', async function () {
     const errEl = $('inline-cat-error');
     errEl.hidden = true;
-    try {
-      const res = await api('/api/categories', {
-        method: 'POST',
-        body: {
-          name: $('inline-cat-name').value,
-          type: $('inline-cat-type').value
-        }
-      });
-      state.categories.push(res.category);
-      populateTxCategoryOptions(getTxModalType(), res.category.id);
-      $('tx-inline-cat-panel').hidden = true;
-      announce('Category "' + res.category.name + '" created and selected.');
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.hidden = false;
-    }
+    await withSubmitLock($('inline-cat-save'), 'Saving…', async function () {
+      try {
+        const res = await api('/api/categories', {
+          method: 'POST',
+          body: {
+            name: $('inline-cat-name').value,
+            type: $('inline-cat-type').value
+          }
+        });
+        state.categories.push(res.category);
+        populateTxCategoryOptions(getTxModalType(), res.category.id);
+        $('tx-inline-cat-panel').hidden = true;
+        announce('Category "' + res.category.name + '" created and selected.');
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.hidden = false;
+      }
+    });
   });
 
   $('tx-form').addEventListener('submit', async function (e) {
@@ -1603,35 +1624,37 @@
       return;
     }
 
-    try {
-      if (state.editingTxId) {
-        await api('/api/transactions/' + encodeURIComponent(state.editingTxId), {
-          method: 'PATCH',
-          body: payload
-        });
-        announce('Transaction updated and balances recalculated.');
-      } else {
-        await api('/api/transactions', {
-          method: 'POST',
-          body: payload
-        });
-        state.showEventCreatedBanner = false;
-        announce((payload.type === 'DEPOSIT' ? 'Deposit' : 'Expense') + ' recorded.');
+    await withSubmitLock($('tx-submit-btn'), 'Saving…', async function () {
+      try {
+        if (state.editingTxId) {
+          await api('/api/transactions/' + encodeURIComponent(state.editingTxId), {
+            method: 'PATCH',
+            body: payload
+          });
+          announce('Transaction updated and balances recalculated.');
+        } else {
+          await api('/api/transactions', {
+            method: 'POST',
+            body: payload
+          });
+          state.showEventCreatedBanner = false;
+          announce((payload.type === 'DEPOSIT' ? 'Deposit' : 'Expense') + ' recorded.');
+        }
+        $('tx-dialog').close();
+        await refreshCurrentView();
+      } catch (err) {
+        if (err.fields) {
+          setFieldError('tx-event-error', 'tx-event', err.fields.eventId || '');
+          setFieldError('tx-category-error', 'tx-category', err.fields.categoryId || '');
+          setFieldError('tx-amount-error', 'tx-amount', err.fields.amount || '');
+          setFieldError('tx-date-error', 'tx-date', err.fields.date || '');
+          setFieldError('tx-details-error', 'tx-details', err.fields.details || '');
+          setFieldError('tx-reference-error', 'tx-reference', err.fields.referenceNote || '');
+        }
+        $('tx-form-global-error').textContent = err.message;
+        $('tx-form-global-error').hidden = false;
       }
-      $('tx-dialog').close();
-      await refreshCurrentView();
-    } catch (err) {
-      if (err.fields) {
-        setFieldError('tx-event-error', 'tx-event', err.fields.eventId || '');
-        setFieldError('tx-category-error', 'tx-category', err.fields.categoryId || '');
-        setFieldError('tx-amount-error', 'tx-amount', err.fields.amount || '');
-        setFieldError('tx-date-error', 'tx-date', err.fields.date || '');
-        setFieldError('tx-details-error', 'tx-details', err.fields.details || '');
-        setFieldError('tx-reference-error', 'tx-reference', err.fields.referenceNote || '');
-      }
-      $('tx-form-global-error').textContent = err.message;
-      $('tx-form-global-error').hidden = false;
-    }
+    });
   });
 
   // Event modal events
@@ -1660,35 +1683,37 @@
       return;
     }
 
-    try {
-      if (state.editingEventId) {
-        await api('/api/events/' + encodeURIComponent(state.editingEventId), {
-          method: 'PATCH',
-          body: payload
-        });
-        $('event-dialog').close();
-        announce('Event updated.');
-        await refreshCurrentView();
-      } else {
-        const res = await api('/api/events', {
-          method: 'POST',
-          body: payload
-        });
-        $('event-dialog').close();
-        await loadDashboardData();
-        // Smooth post-creation flow: redirect directly into the new Event Detail Ledger
-        await openEventDetail(res.event.id, true);
-        announce('Event "' + res.event.name + '" created.');
+    await withSubmitLock($('event-submit-btn'), 'Saving…', async function () {
+      try {
+        if (state.editingEventId) {
+          await api('/api/events/' + encodeURIComponent(state.editingEventId), {
+            method: 'PATCH',
+            body: payload
+          });
+          $('event-dialog').close();
+          announce('Event updated.');
+          await refreshCurrentView();
+        } else {
+          const res = await api('/api/events', {
+            method: 'POST',
+            body: payload
+          });
+          $('event-dialog').close();
+          await loadDashboardData();
+          // Smooth post-creation flow: redirect directly into the new Event Detail Ledger
+          await openEventDetail(res.event.id, true);
+          announce('Event "' + res.event.name + '" created.');
+        }
+      } catch (err) {
+        if (err.fields) {
+          setFieldError('event-name-error', 'event-name', err.fields.name || '');
+          setFieldError('event-desc-error', 'event-desc', err.fields.description || '');
+          setFieldError('event-budget-error', 'event-budget', err.fields.targetBudget || '');
+        }
+        $('event-form-global-error').textContent = err.message;
+        $('event-form-global-error').hidden = false;
       }
-    } catch (err) {
-      if (err.fields) {
-        setFieldError('event-name-error', 'event-name', err.fields.name || '');
-        setFieldError('event-desc-error', 'event-desc', err.fields.description || '');
-        setFieldError('event-budget-error', 'event-budget', err.fields.targetBudget || '');
-      }
-      $('event-form-global-error').textContent = err.message;
-      $('event-form-global-error').hidden = false;
-    }
+    });
   });
 
   // Category modal events
@@ -1712,30 +1737,32 @@
       return;
     }
 
-    try {
-      if (state.editingCategoryId) {
-        await api('/api/categories/' + encodeURIComponent(state.editingCategoryId), {
-          method: 'PATCH',
-          body: payload
-        });
-        announce('Category updated.');
-      } else {
-        await api('/api/categories', {
-          method: 'POST',
-          body: payload
-        });
-        announce('Category created.');
+    await withSubmitLock($('cat-submit-btn'), 'Saving…', async function () {
+      try {
+        if (state.editingCategoryId) {
+          await api('/api/categories/' + encodeURIComponent(state.editingCategoryId), {
+            method: 'PATCH',
+            body: payload
+          });
+          announce('Category updated.');
+        } else {
+          await api('/api/categories', {
+            method: 'POST',
+            body: payload
+          });
+          announce('Category created.');
+        }
+        $('category-dialog').close();
+        await loadDashboardData();
+        renderCategoriesView();
+      } catch (err) {
+        if (err.fields && err.fields.name) {
+          setFieldError('cat-name-error', 'cat-name', err.fields.name);
+        }
+        $('cat-form-global-error').textContent = err.message;
+        $('cat-form-global-error').hidden = false;
       }
-      $('category-dialog').close();
-      await loadDashboardData();
-      renderCategoriesView();
-    } catch (err) {
-      if (err.fields && err.fields.name) {
-        setFieldError('cat-name-error', 'cat-name', err.fields.name);
-      }
-      $('cat-form-global-error').textContent = err.message;
-      $('cat-form-global-error').hidden = false;
-    }
+    });
   });
 
   // Confirmation modal events
