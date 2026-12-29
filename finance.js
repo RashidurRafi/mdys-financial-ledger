@@ -14,7 +14,7 @@
   const MAX_EVENT_DESCRIPTION_LENGTH = 500;
   const MAX_DETAILS_LENGTH = 1000;
   const MAX_REFERENCE_LENGTH = 120;
-  const MAX_AMOUNT_CENTS = 99999999999; // $999,999,999.99
+  const MAX_AMOUNT_CENTS = 99999999999; // BDT999,999,999.99
 
   const CATEGORY_TYPES = Object.freeze(['DEPOSIT', 'EXPENSE', 'BOTH']);
   const TX_TYPES = Object.freeze(['DEPOSIT', 'EXPENSE']);
@@ -66,9 +66,9 @@
   const AMOUNT_PATTERN = /^(?:\d+|\d*\.\d+)$/;
   const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
-  const currencyFormatter = new Intl.NumberFormat('en-US', {
+  const currencyFormatter = new Intl.NumberFormat('bn-BD', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'BDT',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
@@ -453,8 +453,8 @@
       'Event',
       'Type',
       'Category',
-      'Amount (USD)',
-      'Signed Impact (USD)',
+      'Amount (BDT)',
+      'Signed Impact (BDT)',
       'Details',
       'Reference / Receipt Note',
       'Added By',
