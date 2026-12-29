@@ -399,22 +399,23 @@ async function seedDefaults(db) {
     account = { id: accountId };
   }
 
-  const generalEvent = await db.get(
-    'SELECT id FROM events WHERE account_id = ? AND is_general = 1 LIMIT 1',
-    account.id
-  );
+const generalEvent = await db.get(
+  "SELECT id FROM events WHERE account_id = ? AND (is_general = 1 OR id = 'evt_general') LIMIT 1",
+  account.id
+);
   if (!generalEvent) {
-    await db.run(
-      `INSERT INTO events (id, account_id, name, description, target_budget_cents, status, is_general, created_at, updated_at)
-       VALUES (?, ?, ?, ?, NULL, 'ACTIVE', 1, ?, ?)`,
-      'evt_general',
-      account.id,
-      GENERAL_EVENT_NAME,
-      'Organization-wide deposits and expenses not assigned to a specific event.',
-      ts,
-      ts
-    );
-  }
+  await db.run(
+    `INSERT INTO events (id, account_id, name, description, target_budget_cents, status, is_general, created_at, updated_at)
+     VALUES (?, ?, ?, ?, NULL, 'ACTIVE', 1, ?, ?)
+     ON CONFLICT (id) DO NOTHING`,
+    'evt_general',
+    account.id,
+    GENERAL_EVENT_NAME,
+    'Organization-wide deposits and expenses not assigned to a specific event.',
+    ts,
+    ts
+  );
+}
 
   const categoryCountRow = await db.get('SELECT COUNT(*) AS count FROM categories');
   if (Number(categoryCountRow.count) === 0) {
