@@ -6,8 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test finance.test.js ledger.test.js",
-    "check": "node --check finance.js && node --check db.js && node --check auth.js && node --check server.js && node --check app.js && node --check scripts/migrate-sqlite-to-pg.js && node --check finance.test.js && node --check ledger.test.js",
+    "test": "node --test tests/finance.test.js tests/ledger.test.js",
+    "check": "node --check src/shared/finance.js && node --check db.js && node --check auth.js && node --check server.js && node --check src/server/http.js && node --check src/server/static.js && node --check src/server/router.js && node --check src/public/app.js && node --check scripts/migrate-sqlite-to-pg.js && node --check tests/finance.test.js && node --check tests/ledger.test.js",
     "migrate:pg": "node scripts/migrate-sqlite-to-pg.js"
   },
   "dependencies": {

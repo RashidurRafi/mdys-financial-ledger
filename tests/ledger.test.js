@@ -2,10 +2,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const core = require('./finance.js');
-const dbMod = require('./db.js');
-const auth = require('./auth.js');
-const { createAppServer } = require('./server.js');
+const core = require('../src/shared/finance.js');
+const dbMod = require('../db.js');
+const auth = require('../auth.js');
+const { createAppServer } = require('../server.js');
 
 async function startTestServer() {
   const db = await dbMod.openDatabase({ dbPath: ':memory:' });

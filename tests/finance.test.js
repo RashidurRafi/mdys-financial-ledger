@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const core = require('./finance.js');
+const core = require('../src/shared/finance.js');
 
 function createMockStorage(initialMap) {
   const map = new Map(Object.entries(initialMap || {}));

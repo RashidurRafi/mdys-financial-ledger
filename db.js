@@ -389,7 +389,7 @@ async function seedDefaults(db) {
     const accountId = 'acc_mdys_main';
     await db.run(
       `INSERT INTO accounts (id, name, description, currency, created_at, updated_at)
-       VALUES (?, ?, ?, 'USD', ?, ?)`,
+       VALUES (?, ?, ?, 'BDT', ?, ?)`,
       accountId,
       ACCOUNT_NAME,
       'Master community financial account tracking all MDYS deposits, events, and expenditures.',
@@ -495,12 +495,11 @@ async function writeAuditLog(db, actor, action, entityType, entityId, summary) {
 
 function formatMoney(cents) {
   const num = Number(cents || 0) / 100;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
+  const formatted = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
-  }).format(num);
+  }).format(Math.abs(num));
+  return (num < 0 ? '-৳' : '৳') + formatted;
 }
 
 function formatAccountRow(row) {
