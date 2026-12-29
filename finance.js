@@ -66,12 +66,17 @@
   const AMOUNT_PATTERN = /^(?:\d+|\d*\.\d+)$/;
   const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
-  const currencyFormatter = new Intl.NumberFormat('bn-BD', {
+  const currencyFormatter = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'BDT',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
+
+  const numberFormatter = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
 
   const monthFormatter = new Intl.DateTimeFormat('en-US', {
     month: 'long',
@@ -239,11 +244,12 @@
     return { valid: true, cents: cents };
   }
 
-  function formatCurrency(amount) {
-    const num = Number(amount);
-    const safe = Number.isFinite(num) ? (Object.is(num, -0) ? 0 : num) : 0;
-    return currencyFormatter.format(safe);
-  }
+ function formatCurrency(amount) {
+  const num = Number(amount);
+  const safe = Number.isFinite(num) ? (Object.is(num, -0) ? 0 : num) : 0;
+  const sign = safe < 0 ? '-' : '';
+  return sign + '৳' + numberFormatter.format(Math.abs(safe));
+}
 
   function formatCents(cents) {
     const safeCents = Number.isFinite(Number(cents)) ? Number(cents) : 0;
