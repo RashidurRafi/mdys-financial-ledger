@@ -140,7 +140,7 @@ npm run check
 npm test
 ```
 
-*(On Windows PowerShell if `npm.ps1` is blocked by execution policy, use `npm.cmd test` or run `node --test finance.test.js ledger.test.js`.)*
+*(On Windows PowerShell if `npm.ps1` is blocked by execution policy, use `npm.cmd test` or run `node --test tests/finance.test.js tests/ledger.test.js`.)*
 
 ---
 
@@ -218,19 +218,27 @@ node scripts/migrate-sqlite-to-pg.js
 ## Project Structure
 
 ```text
-├── server.js                    # HTTP server, REST API, RBAC, CSV export, health check
-├── db.js                        # Unified async DB adapter (SQLite local / Postgres prod)
-├── auth.js                      # scrypt password hashing, DB sessions, secure cookies
-├── finance.js                   # Shared validation, integer-cent math, CSV builder
-├── index.html                   # Multi-view accessible frontend shell
-├── styles.css                   # Responsive daylight ledger styles
-├── app.js                       # API-driven UI, filters, modals, RBAC visibility
-├── supabase/schema.sql          # PostgreSQL schema & rollup views
+├── server.js                        # Thin entrypoint: loads db, wires router & static handler
+├── db.js                            # Unified async DB adapter (SQLite local / Postgres prod, BDT)
+├── auth.js                          # scrypt password hashing, DB sessions, secure cookies
+├── src/
+│   ├── server/
+│   │   ├── http.js                  # JSON/CSV helpers, body parser, proxy-aware origin & HTTPS checks
+│   │   ├── router.js                # REST API route handlers, RBAC, audit logging, CSV export
+│   │   └── static.js                # Serves src/public/* and maps /finance.js -> src/shared/finance.js
+│   ├── shared/
+│   │   └── finance.js               # Shared validation, integer-cent math, CSV builder, BDT (৳) formatters
+│   └── public/
+│       ├── index.html               # Multi-view accessible frontend shell
+│       ├── styles.css               # Responsive daylight ledger styles
+│       └── app.js                   # API-driven UI, filters, modals, RBAC visibility
+├── tests/
+│   ├── finance.test.js              # Pure domain logic tests
+│   └── ledger.test.js               # End-to-end API, RBAC, accounting & audit integration tests
+├── supabase/schema.sql              # PostgreSQL schema & rollup views
 ├── scripts/migrate-sqlite-to-pg.js  # One-time local SQLite -> Supabase migration tool
-├── render.yaml                  # Render free-tier deploy blueprint
-├── .github/workflows/ci.yml     # GitHub Actions syntax + test workflow
-├── finance.test.js              # Pure domain logic tests
-└── ledger.test.js               # End-to-end API, RBAC, accounting & audit tests
+├── render.yaml                      # Render free-tier deploy blueprint
+└── .github/workflows/ci.yml         # GitHub Actions syntax + test workflow
 ```
 
 ## License
