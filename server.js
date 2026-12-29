@@ -1024,6 +1024,45 @@ async function createAppServer(options) {
       return;
     }
 
+    const resetPwMatch = /^\/api\/users\/([^/]+)\/reset-password$/.exec(pathname);
+    if (resetPwMatch && method === 'POST') {
+      const admin = await requireRole(req, res, ['ADMIN']);
+      if (!admin) return;
+      const targetId = decodeURIComponent(resetPwMatch[1]);
+      const existing = await db.get('SELECT id, name, email FROM users WHERE id = ?', targetId);
+      if (!existing) {
+        sendError(res, 404, 'User not found.');
+        return;
+      }
+
+      const body = await readJsonBody(req);
+      const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+      if (newPassword.length < auth.MIN_PASSWORD_LENGTH) {
+        sendError(res, 400, 'Password must be at least ' + auth.MIN_PASSWORD_LENGTH + ' characters.', {
+          newPassword: 'Minimum ' + auth.MIN_PASSWORD_LENGTH + ' characters.'
+        });
+        return;
+      }
+
+      await db.run(
+        'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?',
+        auth.hashPassword(newPassword),
+        dbMod.nowIso(),
+        targetId
+      );
+      await auth.deleteUserSessions(db, targetId);
+      await dbMod.writeAuditLog(
+        db,
+        admin,
+        'USER_PASSWORD_RESET',
+        'USER',
+        targetId,
+        'Reset password for user "' + existing.name + '"'
+      );
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+    
     // ─── Settings (Admin) ──────────────────────────────────────────
     if (pathname === '/api/settings' && method === 'PATCH') {
       const admin = await requireRole(req, res, ['ADMIN']);

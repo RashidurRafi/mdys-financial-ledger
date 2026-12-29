@@ -981,6 +981,23 @@
         }
       });
       tdAct.appendChild(toggleBtn);
+      const resetBtn = createEl('button', 'row-action-btn', 'Reset Password');
+      resetBtn.type = 'button';
+      resetBtn.addEventListener('click', async function () {
+        const nextPassword = window.prompt('Enter a new password for ' + u.name + ' (min 8 chars):');
+        if (nextPassword === null) return;
+        try {
+          await api('/api/users/' + encodeURIComponent(u.id) + '/reset-password', {
+            method: 'POST',
+            body: { newPassword: nextPassword }
+          });
+          announce('Password reset for ' + u.name + '. Active sessions were signed out.');
+          await loadAdminData();
+        } catch (err) {
+          showGlobalError(err.message);
+        }
+      });
+      tdAct.appendChild(resetBtn);
       tr.appendChild(tdAct);
 
       usersTbody.appendChild(tr);
